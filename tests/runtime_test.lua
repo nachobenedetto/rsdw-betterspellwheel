@@ -164,13 +164,15 @@ local function sameSlots(expectedIndex,expected)
  for i=1,48 do assert(component.SelectedSpells[i]==(i==expectedIndex and expected or original),'unexpected slot '..i)end
 end
 assert(sharedWrites==0,'H: binding must not hide or move the shared emote panel')
-assert(radial.opacity==0 and radial.offset.X<0,'the stock spell selector stays parked')
--- Denied cast retains the UI and all slots.
+assert(radial.opacity==0 and radial.offset.X==0 and radial.offset.Y>=20000,'the stock spell selector stays parked straight below the screen, so any cursor points at slice 0')
+-- Denied cast retains the UI. The refused spell stays in slot 0 while the wheel is open (a stray native click picks it again), and close restores every slot.
 local scansBeforeOpen=catalogueScans
 denied=true;local opacityBeforeOpen,translationBeforeOpen,visibilityBeforeOpen=opacityWrites,translationWrites,visibilityWrites
 local panelChecksBeforeOpen=panelPathLookups
 open();assert(opacityWrites==opacityBeforeOpen and translationWrites==translationBeforeOpen and visibilityWrites==visibilityBeforeOpen,'offscreen mode avoids redundant native panel writes');assert(panelPathLookups==panelChecksBeforeOpen+1,'offscreen mode: one parent-panel liveness check (kept guard), no re-hide')
-assert(catalogueScans>scansBeforeOpen,'first open scans the world catalogue');local scansAfterOpen=catalogueScans;local checksAfterFirstOpen=unlockChecks;select();assert(unlockChecks==checksAfterFirstOpen+1,'cast revalidates the selected spell');assert(mod.open);sameSlots();keys[0x1B]();ticks();assert(not mod.open)
+assert(catalogueScans>scansBeforeOpen,'first open scans the world catalogue');local scansAfterOpen=catalogueScans;local checksAfterFirstOpen=unlockChecks;select();assert(unlockChecks==checksAfterFirstOpen+1,'cast revalidates the selected spell');assert(mod.open);sameSlots(1,spell);keys[0x1B]();ticks();assert(not mod.open);sameSlots()
+-- A selection after a refusal first restores the refused binding, then binds normally.
+open();select();sameSlots(1,spell);denied=false;select();assert(not mod.open,'accepted after a refusal');finish();sameSlots();denied=true
 -- Book two uses array index 13, while the native notification takes relative 0.
 denied=false;aim=true;book=1;mod.cfg.KeepNativeHidden=false;local opacityBeforeOpen,translationBeforeOpen,visibilityBeforeOpen=opacityWrites,translationWrites,visibilityWrites;local checksBeforeReopen,panelChecksBeforeReopen=unlockChecks,panelPathLookups
 open();assert(opacityWrites>opacityBeforeOpen and translationWrites==translationBeforeOpen and visibilityWrites>visibilityBeforeOpen,'visible native panel mode hides by visibility and opacity, no translation');assert(panelPathLookups>panelChecksBeforeReopen,'visible native panel mode validates the parent before hiding');assert(catalogueScans==scansAfterOpen,'reopen refreshes unlocks without rescanning');assert(unlockChecks==checksBeforeReopen,'reopen does not sweep unlock state');select();assert(not mod.open);sameSlots(13,spell)
@@ -343,7 +345,7 @@ do
  local before=panelWrites
  local status=realDofile(probe)
  assert(status:find('custom=false switch=1 slices=6',1,true))
- assert(status:find('spells visibility=4 opacity=0.00 offset=-20000,-20000',1,true))
+ assert(status:find('spells visibility=4 opacity=0.00 offset=0,20000',1,true))
  panel.opacity=0;slices=0
  status=realDofile(probe)
  assert(status:find('slices=0',1,true) and status:find('panel visibility=4 opacity=0.00',1,true))
@@ -517,7 +519,7 @@ shortcutSample={};ticks();pc.CurrentInputMode=obj('DIM_Inventory');shortcutSampl
 pc.CurrentInputMode=obj('DIM_Gameplay');ticks();assert(calls==before,'menu-held key cannot cast on return')
 shortcutSample={};ticks();pc.bShowMouseCursor=true;shortcutSample={slot1=true};ticks();assert(calls==before,'cursor/menu guard')
 pc.bShowMouseCursor=false;shortcutSample={};ticks();denied=true;shortcutSample={slot1=true};ticks()
-assert(mod.open and mod.message and captured,'native refusal displays normal feedback and owns input');sameSlots()
+assert(mod.open and mod.message and captured,'native refusal displays normal feedback and owns input');sameSlots(1,spell)
 mod.close();denied=false;shortcutSample={};ticks()
 gameUnlocked=false;before=calls;shortcutSample={slot1=true};ticks();assert(mod.open and calls==before and mod.message:find('not been unlocked',1,true),'native unlock revalidation')
 mod.close();gameUnlocked=true;shortcutSample={};ticks()
@@ -552,7 +554,7 @@ assert(calls==before and not mod.open,'a tap after the window closes the wheel')
 before=calls;padSample={toggle=true};native=true;ticks(4);assert(mod.open and calls==before,'a button held through opening is not a tap')
 padSample={};ticks();keys[0x1B]();ticks()
 denied=true;before=calls;nativeOpen();tap('open')
-assert(mod.open and calls>before and mod.message,'native refusal keeps the wheel open with its reason');sameSlots()
+assert(mod.open and calls>before and mod.message,'native refusal keeps the wheel open with its reason');sameSlots(1,spell)
 padSample={open=true};ticks();assert(not mod.open,'a third tap closes');padSample={};ticks();denied=false
 -- A development reload keeps the last spell.
 mod=realDofile(root..'/Scripts/main.lua');ticks(340)

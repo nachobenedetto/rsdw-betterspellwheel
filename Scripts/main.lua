@@ -174,7 +174,11 @@ end
 local function keepNativeOffscreen()
  if not (cfg.KeepNativeHidden and panelAlive()) then return end
  radial:SetRenderOpacity(0)
- radial:SetRenderTranslation({X=-20000,Y=-20000})
+ -- Since game build 27443598 SelectSlice takes the slice from the cursor's
+ -- direction to the wheel, not from HighlightSlice. Park the wheel straight
+ -- below the screen: every cursor position then points up, at slice 0, the
+ -- slot the handoff binds. (Up-left parking pointed at slices 4-5.)
+ radial:SetRenderTranslation({X=0,Y=20000})
 end
 local function hideNativeWheel()
  if cfg.KeepNativeHidden or not panelAlive() then return end
@@ -207,7 +211,13 @@ local function controls(on)
   pc:RefreshInputMode()
  end
 end
+-- A refused cast leaves the native wheel open, and since game build 27443598
+-- it can take the next click itself. The refused spell stays bound in slot 0
+-- until the wheel closes or the next selection, so that click cannot cast the
+-- slot's original spell.
+local refusedBinding
 local function restore()
+ if not pending and refusedBinding then pending=refusedBinding;refusedBinding=nil end
  if not pending then return end
  local p=pending;pending=nil
  if E.valid(p.component) then
@@ -231,6 +241,7 @@ local function restore()
  end
 end
 function M.close()
+ if refusedBinding and not pending then restore() end
  if ui and E.valid(ui.root) then ui.hide() end
  nativeWasOpen=false
  if cfg.KeepNativeHidden then keepNativeOffscreen()
@@ -654,6 +665,7 @@ local function open(direct)
 end
 local function selectSpell()
  if not panelAlive() then M.close();return end
+ if refusedBinding and not pending then restore() end
  local group=state and state.groups[state.group]
  local selected=group and state.spell and group.spells[state.spell]
  if selected then
@@ -711,7 +723,8 @@ local function selectSpell()
    cooldowns:trust(spell)
    if remaining<=0 then startCooldown(spell) end
   end
-  restore();radial:StopRadialSelection();controls(true)
+  refusedBinding=pending;pending=nil
+  radial:StopRadialSelection();controls(true)
  else
   -- The game accepted a spell our timer said was on cooldown: the timer was
   -- wrong (e.g. a no-cooldown mod). Drop it and stop estimating this spell.

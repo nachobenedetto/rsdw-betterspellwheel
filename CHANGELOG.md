@@ -1,3 +1,16 @@
+# Unreleased - Game build 27443598
+
+- Fix: clicking a spell could cast or aim another one (for example Confuse
+  started Rocksplosion or Snare). The game's own wheel now picks the slice
+  from the cursor direction, and the hidden wheel was parked up and to the
+  left, so the cursor pointed at slices 4-5. It is now parked straight below
+  the screen, so the cursor always points at slice 0, the one the wheel binds.
+- Fix: after the game refused a spell (for example on cooldown), the next
+  click could cast the slot's original spell (for example Windstep). The
+  refused spell now stays bound until the wheel closes or the next selection.
+- Known limit: with `KeepNativeHidden=false` the native wheel is not moved,
+  so the first fix does not apply there.
+
 # 0.5.1 — Emote wheel (2026-12-16)
 
 - The game can display its emote wheel again. Press **H** or your assigned emote key.
